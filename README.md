@@ -70,13 +70,14 @@ tab and unzip them into `data/`.
 GROUP47_CENG313/
 ├── README.md
 ├── assignment1_eda_baseline.ipynb   Assignment 1: EDA and baseline models
-├── assignment2_solution.ipynb       Assignment 2: proposed solution (due December)
+├── assignment2_solution.ipynb       Assignment 2: proposed solution
 ├── requirements.txt
 ├── .gitignore
 ├── src/
 │   ├── __init__.py
 │   ├── data.py        loading FASTA / TSV files, GO graph, label propagation, label matrices
 │   ├── models.py      k-mer featuriser and the baseline models
+│   ├── experiment.py  the Assignment 1 split, label space and evaluator, reused by Assignment 2
 │   └── utils.py       plot style, competition metric (IA-weighted F-max), submission writer
 ├── submissions/       screenshots of Kaggle submission scores
 └── data/              not committed (downloaded from Kaggle)
@@ -108,8 +109,17 @@ for validation (random split, seed 42); only the most frequent terms of each asp
 
 ### Assignment 2 — proposed solution
 
-The proposed solution will be developed in Assignment 2. It will focus on improving the baseline
-models and evaluating the improvements against the Assignment 1 results.
+Assignment 1 described a protein by counting its 3-letter substrings, which only makes two proteins
+look alike when their letters are alike. The proposed solution replaces that representation with
+embeddings from **ESM-2**, a protein language model trained on millions of sequences, in which
+proteins of similar function end up close together even when their sequences differ. The GO
+propagation, the 20% split (`random_state=42`), the label space and the metric are kept exactly as
+they were, so any change in the score comes from the representation and not from the setup; the
+shared code for that lives in `src/experiment.py` and the Assignment 1 baselines are re-run inside
+the Assignment 2 notebook to confirm they reproduce the numbers below.
+
+Status: the setup is in place and the Assignment 1 baselines are reproduced (notebook sections
+0-2); the rest of the notebook is not finished yet.
 
 ## Results
 
@@ -171,6 +181,7 @@ For a quick test run set `MAX_PROTEINS = 5000` in the configuration cell of sect
 | 2026-11-13 | Added the source modules (`src/`) and the Assignment 1 notebook; transferred the repository to `ceng313-2026` |
 | 2026-11-13 | Ran the notebook on the full data (EDA, preprocessing, three baselines), wrote the interpretations |
 | 2026-11-13 | Tried a Kaggle late submission (rejected, competition closed); reported the held-out evaluation instead |
+| 2026-12-27 | Started Assignment 2: moved the Assignment 1 split, label space and evaluator into `src/experiment.py` and added the Assignment 2 notebook, which rebuilds that setup and re-runs the baselines to verify it |
 
 ## References
 
