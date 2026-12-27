@@ -5,3 +5,8 @@ scikit-learn
 matplotlib
 kaggle
 jupyter
+
+# Assignment 2: ESM-2 protein language model features (src/features.py).
+# A GPU is strongly recommended; on Colab torch is already installed.
+torch
+transformers
