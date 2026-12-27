@@ -120,7 +120,7 @@ the Assignment 2 notebook to confirm they reproduce the numbers below.
 
 The embeddings are standardised before the MLP and the predictions are made consistent with the GO
 hierarchy afterwards; both steps are measured separately. On the same held-out proteins this lifts
-the mean IA-weighted F-max from 0.421 to **0.498**, and it also makes training seven times faster,
+the mean IA-weighted F-max from 0.421 to **0.498**, and it also makes training about three times faster,
 because 480 dense values replace 8,130 sparse counts.
 
 Status: the ESM-2 solution is implemented and evaluated (notebook sections 0–3); the remaining
