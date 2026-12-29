@@ -5,10 +5,12 @@ Course project for **CENG313 Introduction to Data Science** (group **47**).
 **Kaggle competition:** [CAFA 6 Protein Function Prediction](https://www.kaggle.com/competitions/cafa-6-protein-function-prediction)
 — predicting the Gene Ontology (GO) terms of a protein from its amino-acid sequence.
 
-**Current Kaggle score:** not available. The competition is closed and no longer accepts submissions
+**Current Kaggle score:** not available — the competition closed on 1 June 2026 and the Kaggle API
+reports `submissions_disabled: true`, so no submission can be scored
 (see [Kaggle submission history](#kaggle-submission-history)).
 
-**Current held-out score:** mean IA-weighted F-max **0.421** (MLP + propagation, Assignment 1 baseline).
+**Current held-out score:** mean IA-weighted F-max **0.502** (Assignment 2 proposed solution:
+ESM-2 embeddings + MLP + GO propagation, wide BPO label space). The best Assignment 1 baseline was 0.421.
 
 > The competition is closed and late submissions are not accepted, so all models are evaluated on a
 > held-out 20% split of the training data (`random_state=42`) with the competition metric.
@@ -77,6 +79,7 @@ GROUP47_CENG313/
 │   ├── __init__.py
 │   ├── data.py        loading FASTA / TSV files, GO graph, label propagation, label matrices
 │   ├── models.py      k-mer featuriser and the baseline models
+│   ├── features.py    ESM-2 protein language model embeddings (Assignment 2)
 │   ├── experiment.py  the Assignment 1 split, label space and evaluator, reused by Assignment 2
 │   └── utils.py       plot style, competition metric (IA-weighted F-max), submission writer
 ├── submissions/       screenshots of Kaggle submission scores
@@ -119,44 +122,92 @@ shared code for that lives in `src/experiment.py` and the Assignment 1 baselines
 the Assignment 2 notebook to confirm they reproduce the numbers below.
 
 The embeddings are standardised before the MLP and the predictions are made consistent with the GO
-hierarchy afterwards; both steps are measured separately. On the same held-out proteins this lifts
-the mean IA-weighted F-max from 0.421 to **0.498**, and it also makes training about three times faster,
-because 480 dense values replace 8,130 sparse counts.
+hierarchy afterwards; both steps are measured separately. Finally the Biological Process label space
+is widened from 600 to 1,500 terms, which is the only place where the Assignment 1 configuration is
+changed on purpose: the metric divides by every true annotation, so a term that is never predicted is
+recall that cannot be earned.
 
-Status: the ESM-2 solution is implemented and evaluated (notebook sections 0–3); the remaining
-sections of the notebook are not finished yet.
+On the same held-out proteins this lifts the mean IA-weighted F-max from 0.421 to **0.502**, an
+improvement of about 19%. Training also became about three times faster, because 480 dense values
+replace 8,130 sparse counts.
+
+| Step | Mean F-max | Change |
+|---|---|---|
+| Best Assignment 1 baseline (MLP + propagation) | 0.421 | |
+| Swap 3-mer TF-IDF for ESM-2 | 0.485 | +0.064 |
+| Standardise the embeddings | 0.498 | +0.013 |
+| Widen the BPO label space (600 → 1,500) | 0.502 | +0.004 |
+
+Almost the whole gain comes from the representation. Widening the label space raised the reachable
+BPO recall from 0.608 to 0.756 but the score by only 0.015, because the added terms are rare by
+construction and the network has too few examples to learn them.
 
 ## Results
 
-Held-out validation set (20% of the training proteins, 16,481 proteins), IA-weighted F-max
-(notebook section 5.5):
+Held-out validation set: 20% of the training proteins (16,481 proteins), scored with the competition
+metric. Every row comes from one run of the Assignment 2 notebook (its section 5): the four
+Assignment 1 baselines are re-run there (section 2.3) rather than quoted, and section 2.4 confirms
+that they reproduce the Assignment 1 numbers, so all ten figures are measurements taken under the
+same conditions.
 
-| Model | BPO | CCO | MFO | Mean |
-|---|---|---|---|---|
-| Naive (term frequency) | 0.224 | 0.359 | 0.364 | 0.316 |
-| k-NN (k=10) | 0.269 | 0.416 | 0.430 | 0.372 |
-| MLP | 0.288 | 0.479 | 0.484 | 0.417 |
-| **MLP + propagation** | **0.292** | **0.482** | **0.490** | **0.421** |
+| | Model | BPO | CCO | MFO | Mean |
+|---|---|---|---|---|---|
+| Assignment 1 | Naive (term frequency) | 0.224 | 0.359 | 0.364 | 0.316 |
+| Assignment 1 | k-NN (k=10) | 0.269 | 0.416 | 0.430 | 0.372 |
+| Assignment 1 | MLP | 0.288 | 0.478 | 0.484 | 0.417 |
+| Assignment 1 | MLP + propagation | 0.291 | 0.482 | 0.490 | 0.421 |
+| Assignment 2 | ESM-2 + MLP | 0.335 | 0.541 | 0.568 | 0.481 |
+| Assignment 2 | ESM-2 + MLP + propagation | 0.337 | 0.544 | 0.574 | 0.485 |
+| Assignment 2 | ESM-2 (scaled) + MLP | 0.345 | 0.552 | 0.579 | 0.492 |
+| Assignment 2 | ESM-2 (scaled) + MLP + propagation | 0.349 | 0.556 | 0.588 | 0.498 |
+| Assignment 2 | ESM-2 (scaled) + MLP [wide] | 0.358 | 0.548 | 0.578 | 0.495 |
+| Assignment 2 | **ESM-2 (scaled) + MLP + propagation [wide]** | **0.364** | **0.553** | **0.587** | **0.502** |
 
-For reference: random scores give 0.056, and a perfect prediction of the 1,100 terms we keep would give 0.873.
+For reference: random scores give 0.056, and a perfect prediction of the 1,100 terms of the narrow
+label space would give 0.873.
 
-Main findings: the naive baseline is already strong (0.316) because a few generic GO terms occur in most
-proteins. Using the sequence helps: the MLP with hierarchy propagation is 33% better than the naive
-baseline. Biological Process is clearly the hardest aspect (0.292), which matches the EDA: it has the
-largest vocabulary, the deepest terms and the longest tail. The best baseline reaches less than half of
-the upper bound of its own label space, so there is a lot of room for Assignment 2.
+**Main findings.** The naive baseline is already strong (0.316) because a few generic GO terms occur
+in most proteins, which is why it is the bar every other model has to clear. Changing how a protein
+is described matters far more than anything else we tried: with the classifier, the split, the label
+space and the metric all unchanged, ESM-2 embeddings lift the mean F-max by 0.064 in one step.
+Molecular Function gains the most (0.490 → 0.588), because what a protein physically does is what a
+sequence model has the best chance of seeing. Biological Process stays the hardest aspect
+(0.292 → 0.364): it has the largest vocabulary, the deepest terms and the longest tail, and even
+after widening, a quarter of its IA-weighted ground truth is in terms we never predict.
+
+### How our score relates to the competition leaderboard
+
+It does not, directly, and the difference is worth stating because the two numbers look comparable
+and are not. The top of the CAFA 6 private leaderboard is 0.524, the runner-up 0.487 and the tenth
+place 0.425 (read from the competition leaderboard on 29 December 2026). Our 0.502 is measured on a
+random 20% of the *training* proteins, while a leaderboard score is measured on the real test set:
+annotations that did not exist when the training data was frozen, for 224,309 proteins from 8,453
+species, many of them from species we never saw.
+
+Predicting held-out proteins drawn from the same period and the same distribution is an easier
+problem than predicting what will be discovered next. So the right reading of our 0.502 is not
+"competitive with the winners" but "the held-out split flatters every model measured on it,
+including ours". The ranking between our own models is still meaningful, because all of them were
+measured the same way; only the comparison with the leaderboard is not.
 
 ## How to run
 
 ### Google Colab (recommended)
 
-1. Open `assignment1_eda_baseline.ipynb` in Colab (*File → Open notebook → GitHub*).
-2. In the first code cell set `REPO_URL` to this repository
-   (`https://github.com/ceng313-2026/GROUP47_CENG313.git`). The cell clones it so that `src/` can be imported.
-3. Accept the competition rules once on the Kaggle competition page, then create an API key file
+1. Open `assignment1_eda_baseline.ipynb` or `assignment2_solution.ipynb` in Colab
+   (*File → Open notebook → GitHub*). The first code cell clones this repository so that `src/` can be
+   imported; it already points at `https://github.com/ceng313-2026/GROUP47_CENG313.git`.
+2. Accept the competition rules once on the Kaggle competition page, then create an API key file
    (*Kaggle → Settings → API → Legacy API Credentials → Create Legacy API Key*). The data cell asks you
    to upload the resulting `kaggle.json`.
-4. *Runtime → Run all*. No GPU is needed.
+3. For `assignment2_solution.ipynb`, select a GPU first (*Runtime → Change runtime type → T4 GPU*).
+   Assignment 1 needs no GPU.
+4. *Runtime → Run all*.
+
+**Runtime.** Assignment 1 takes about 25 minutes. Assignment 2 takes roughly an hour: the ESM-2 pass
+over the 82,404 training proteins is about 10 minutes on a GPU (and many hours without one), and the
+rest is the five MLP trainings, which run on the CPU. The embeddings are cached in
+`data/esm2_35M_train.npz`, so a second run of the notebook skips the GPU step entirely.
 
 ### Local
 
@@ -165,17 +216,24 @@ git clone https://github.com/ceng313-2026/GROUP47_CENG313.git
 cd GROUP47_CENG313
 pip install -r requirements.txt
 # put kaggle.json in ~/.kaggle/ , or place the unzipped competition files in ./data
-jupyter notebook assignment1_eda_baseline.ipynb
+jupyter notebook assignment2_solution.ipynb
 ```
 
-The data directory can be changed with the environment variable `CAFA6_DATA_DIR`.
-For a quick test run set `MAX_PROTEINS = 5000` in the configuration cell of section 4.
+The data directory can be changed with the environment variable `CAFA6_DATA_DIR`. For a quick test run
+of Assignment 1, set `MAX_PROTEINS = 5000` in the configuration cell of its section 4.
 
 ## Kaggle submission history
 
-| Date | Model | Validation F-max (mean) | Kaggle public | Kaggle private | Notes |
+No submission could be scored: the competition closed on 1 June 2026 and does not accept late
+submissions. We established this three ways — the *Late Submission* button on the competition page is
+disabled (screenshot in `submissions/`), an upload through the Kaggle API was rejected with
+`400 Bad Request` and registered no submission (screenshot in `submissions/`), and the competition
+metadata returned by the Kaggle API reports `submissions_disabled: true`.
+
+| Date | Model | Held-out F-max (mean) | Kaggle public | Kaggle private | Notes |
 |---|---|---|---|---|---|
-| 2026-11-13 | MLP + propagation (Assignment 1 baseline) | 0.421 | not available | not available | Late submission attempted with the Kaggle API and rejected (`400 Bad Request`); the submit button on the competition page is disabled. See notebook section 6 and `submissions/`. |
+| 2026-11-13 | MLP + propagation (Assignment 1 baseline) | 0.421 | not available | not available | Late submission attempted and rejected; see `submissions/` and section 6 of the Assignment 1 notebook. |
+| 2026-12-28 | ESM-2 (scaled) + MLP + propagation, wide label space (Assignment 2) | 0.502 | not available | not available | Submissions still disabled; evaluated on the held-out split, as the course instructions allow. |
 
 ## Progress log
 
@@ -187,12 +245,23 @@ For a quick test run set `MAX_PROTEINS = 5000` in the configuration cell of sect
 | 2026-11-13 | Ran the notebook on the full data (EDA, preprocessing, three baselines), wrote the interpretations |
 | 2026-11-13 | Tried a Kaggle late submission (rejected, competition closed); reported the held-out evaluation instead |
 | 2026-12-27 | Started Assignment 2: moved the Assignment 1 split, label space and evaluator into `src/experiment.py` and added the Assignment 2 notebook, which rebuilds that setup and re-runs the baselines to verify it |
+| 2026-12-27 | Added `src/features.py`: ESM-2 embeddings with length-sorted batching, fp16 on GPU and an on-disk cache; wrote section 3 of the notebook (the proposed solution) |
+| 2026-12-28 | Widened the BPO label space (section 4), wrote the comparison and the conclusion, and ran the whole notebook end to end |
+| 2026-12-29 | Updated the README with the Assignment 2 results; confirmed from the competition API that submissions are closed and put our score in context against the leaderboard |
 
 ## References
 
 - CAFA 6 competition page: https://www.kaggle.com/competitions/cafa-6-protein-function-prediction
 - Gene Ontology: http://geneontology.org
-- Public write-up used for the comparison in notebook section 6: https://nihalsulaiman.blogspot.com/2026/01/cafa-6-protein-function-prediction-bio.html
-- Libraries: NumPy, pandas, SciPy, scikit-learn, Matplotlib; Kaggle API for the data download.
+- ESM-2, the protein language model used in Assignment 2: Lin et al., *Evolutionary-scale prediction
+  of atomic-level protein structure with a language model*, Science 379 (2023).
+  Checkpoint: `facebook/esm2_t12_35M_UR50D` on Hugging Face, used frozen, without fine-tuning.
+- Idea adapted from: using a pretrained protein language model as a frozen feature extractor is the
+  standard approach in this competition; we read about it in public CAFA write-ups such as
+  https://nihalsulaiman.blogspot.com/2026/01/cafa-6-protein-function-prediction-bio.html, which is
+  also the source of the baseline scores quoted in section 6 of the Assignment 1 notebook. Our
+  implementation in `src/features.py` is our own; no Kaggle notebook or cell was copied.
+- Libraries: NumPy, pandas, SciPy, scikit-learn, Matplotlib; PyTorch and Hugging Face Transformers
+  for ESM-2; Kaggle API for the data download.
 - AI assistance: Claude (Anthropic) was used to help write the code in `src/`, the notebook and its text.
   No Kaggle notebook or cell was copied.
