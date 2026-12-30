@@ -11,6 +11,8 @@ reports `submissions_disabled: true`, so no submission can be scored
 
 **Current held-out score:** mean IA-weighted F-max **0.502** (Assignment 2 proposed solution:
 ESM-2 embeddings + MLP + GO propagation, wide BPO label space). The best Assignment 1 baseline was 0.421.
+The notebook was re-run on a second machine and every model agreed to within 0.001
+(see [Reproduction on a second machine](#reproduction-on-a-second-machine)).
 
 > The competition is closed and late submissions are not accepted, so all models are evaluated on a
 > held-out 20% split of the training data (`random_state=42`) with the competition metric.
@@ -175,6 +177,44 @@ sequence model has the best chance of seeing. Biological Process stays the harde
 (0.292 → 0.364): it has the largest vocabulary, the deepest terms and the longest tail, and even
 after widening, a quarter of its IA-weighted ground truth is in terms we never predict.
 
+### Reproduction on a second machine
+
+The notebook was written and run on one member's computer. To check that the results do not depend on
+that machine, the committed notebook was then re-run **unchanged** on Kaggle Notebooks: a different
+operating system, a different GPU and a different Python stack, with the data downloaded fresh from
+the competition rather than reused.
+
+| | Machine A (development) | Machine B (independent re-run) |
+|---|---|---|
+| Operating system | Windows | Linux 6.18 (Kaggle Notebooks) |
+| GPU | local NVIDIA GPU | Tesla T4 |
+| Python | not recorded | 3.13.16 |
+| Key libraries | not recorded | torch 2.11.0+cu130, scikit-learn 1.6.1, transformers 5.20.2 |
+| ESM-2 pass over the 82,404 proteins | about 10 minutes | 635 seconds |
+| Total runtime | about 1 hour | 35 minutes |
+
+| Model | Machine A | Machine B | Difference |
+|---|---|---|---|
+| Naive (term frequency) | 0.316 | 0.316 | 0.000 |
+| k-NN (k=10) | 0.372 | 0.371 | 0.001 |
+| MLP | 0.417 | 0.416 | 0.001 |
+| MLP + propagation | 0.421 | 0.420 | 0.001 |
+| ESM-2 + MLP | 0.481 | 0.481 | 0.000 |
+| ESM-2 + MLP + propagation | 0.485 | 0.485 | 0.000 |
+| ESM-2 (scaled) + MLP | 0.492 | 0.492 | 0.000 |
+| ESM-2 (scaled) + MLP + propagation | 0.498 | 0.498 | 0.000 |
+| ESM-2 (scaled) + MLP [wide] | 0.495 | 0.494 | 0.001 |
+| ESM-2 (scaled) + MLP + propagation [wide] | 0.502 | 0.501 | 0.001 |
+
+No model moves by more than 0.001, and the ranking is identical. Differences of this size are
+expected rather than worrying: the embeddings are computed in half precision on the GPU, and two
+different GPUs with different library versions do not sum floating-point numbers in exactly the same
+order. The notebook's own check in section 2.4 also passed on the second machine, so the Assignment 1
+baselines reproduce there too.
+
+The conclusions therefore do not rest on one machine. The headline numbers quoted everywhere else in
+this README and in the notebook are Machine A's, because that is the run committed to this repository.
+
 ### How our score relates to the competition leaderboard
 
 It does not, directly, and the difference is worth stating because the two numbers look comparable
@@ -248,6 +288,7 @@ metadata returned by the Kaggle API reports `submissions_disabled: true`.
 | 2026-12-27 | Added `src/features.py`: ESM-2 embeddings with length-sorted batching, fp16 on GPU and an on-disk cache; wrote section 3 of the notebook (the proposed solution) |
 | 2026-12-28 | Widened the BPO label space (section 4), wrote the comparison and the conclusion, and ran the whole notebook end to end |
 | 2026-12-29 | Updated the README with the Assignment 2 results; confirmed from the competition API that submissions are closed and put our score in context against the leaderboard |
+| 2026-12-30 | Re-ran the committed notebook unchanged on a second machine (Kaggle Notebooks, Linux, Tesla T4) and recorded the comparison; every model agrees to within 0.001 |
 
 ## References
 
